@@ -23,3 +23,10 @@ export interface RegistroHistorial {
   timestamp: Date | string;
   datos: DatosInvernadero;
 }
+
+// Datos de control enviados desde la app al ESP32 via Firebase
+export interface DatosControl {
+  bombaManual: boolean;  // true = activar bomba manualmente
+  luzRoja: boolean;      // true = encender luz roja
+  luzAzul: boolean;      // true = encender luz azul
+}
