@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInvernadero } from '../../hooks/useInvernadero';
 import { SensorCard } from '../../components/SensorCard';
 import { EstadoValvula } from '../../components/EstadoValvula';
-import { ConexionIndicator } from '../../components/ConexionIndicator';
+import { ConexionDot } from '../../components/ConexionDot';
 import { Colors } from '../../constants/Colors';
 
 // Determinar color de la barra de humedad del suelo según umbrales agronómicos
@@ -65,12 +65,12 @@ export default function DashboardScreen() {
       {/* Encabezado con título y estado de conexión */}
       <View style={estilos.encabezado}>
         <View>
-          <Text style={estilos.titulo}>🌿 Invernadero</Text>
+          <Text style={estilos.titulo}>Invernadero 🌱</Text>
           <Text style={estilos.subtitulo}>
             Actualizado: {formatearHora(ultimaActualizacion)}
           </Text>
         </View>
-        <ConexionIndicator conectado={conectado} />
+        <ConexionDot conectado={conectado} />
       </View>
 
       {/* Banner de error cuando no hay conexión pero hay datos en caché */}
