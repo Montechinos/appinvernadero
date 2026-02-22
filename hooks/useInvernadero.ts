@@ -1,6 +1,6 @@
 // Hook principal para leer datos del invernadero desde Firebase en tiempo real
 import { useState, useEffect, useRef } from 'react';
-import { ref, onValue, off, DatabaseReference } from 'firebase/database';
+import { ref, onValue, DatabaseReference } from 'firebase/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { database } from '../services/firebase';
 import { verificarYNotificar, solicitarPermisos } from '../services/notificaciones';
@@ -90,7 +90,7 @@ export function useInvernadero(): EstadoApp {
     const sensoresRef = ref(database, RUTA_FIREBASE);
     referenciaRef.current = sensoresRef;
 
-    const escuchar = onValue(
+    const cancelarEscucha = onValue(
       sensoresRef,
       snapshot => {
         const datos = snapshot.val() as DatosInvernadero | null;
@@ -138,9 +138,7 @@ export function useInvernadero(): EstadoApp {
 
     // Limpiar la suscripción al desmontar el componente
     return () => {
-      if (referenciaRef.current) {
-        off(referenciaRef.current);
-      }
+      cancelarEscucha();
     };
   }, []);
 

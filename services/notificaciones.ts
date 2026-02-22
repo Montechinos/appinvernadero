@@ -2,21 +2,27 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-// Configurar cómo se muestran las notificaciones cuando la app está en primer plano
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+// Las notificaciones solo se configuran en plataformas móviles (no web)
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
-// Estado interno para evitar notificaciones duplicadas
+// Estado interno para evitar notificaciones duplicadas por evento
 let ultimoEstadoAguaBaja = false;
 let ultimoEstadoValvula = false;
 
-// Solicitar permisos de notificaciones al usuario
+// Solicitar permisos de notificaciones al usuario (solo en móvil)
 export async function solicitarPermisos(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
 
@@ -25,7 +31,7 @@ export async function solicitarPermisos(): Promise<boolean> {
     finalStatus = status;
   }
 
-  // Crear canal de notificaciones para Android
+  // Crear canal de notificaciones dedicado para Android
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('invernadero', {
       name: 'Invernadero',
@@ -40,6 +46,7 @@ export async function solicitarPermisos(): Promise<boolean> {
 
 // Enviar alerta de nivel de agua bajo
 async function notificarAguaBaja(): Promise<void> {
+  if (Platform.OS === 'web') return;
   await Notifications.scheduleNotificationAsync({
     content: {
       title: '⚠️ Invernadero - Alerta',
@@ -50,8 +57,9 @@ async function notificarAguaBaja(): Promise<void> {
   });
 }
 
-// Enviar notificación cuando se activa el riego
+// Enviar notificación cuando se activa el sistema de riego
 async function notificarRiegoActivado(): Promise<void> {
+  if (Platform.OS === 'web') return;
   await Notifications.scheduleNotificationAsync({
     content: {
       title: '💧 Invernadero',
@@ -62,27 +70,27 @@ async function notificarRiegoActivado(): Promise<void> {
   });
 }
 
-// Verificar cambios de estado y notificar solo cuando hay cambios reales
+// Verificar cambios de estado y notificar solo cuando el estado cambia realmente
 export async function verificarYNotificar(
   aguaBaja: boolean,
   valvula: boolean,
 ): Promise<void> {
-  // Notificar solo cuando el estado cambia a aguaBaja = true
+  // Notificar solo cuando aguaBaja pasa de false → true
   if (aguaBaja && !ultimoEstadoAguaBaja) {
     await notificarAguaBaja();
   }
 
-  // Notificar solo cuando la válvula cambia de inactiva a activa
+  // Notificar solo cuando la válvula pasa de inactiva → activa
   if (valvula && !ultimoEstadoValvula) {
     await notificarRiegoActivado();
   }
 
-  // Actualizar estados para la próxima verificación
+  // Actualizar estados para la próxima comparación
   ultimoEstadoAguaBaja = aguaBaja;
   ultimoEstadoValvula = valvula;
 }
 
-// Reiniciar estados de notificaciones al abrir la app
+// Reiniciar estados internos al abrir la app (evita falsos positivos)
 export function reiniciarEstadoNotificaciones(): void {
   ultimoEstadoAguaBaja = false;
   ultimoEstadoValvula = false;
