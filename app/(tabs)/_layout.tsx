@@ -1,4 +1,4 @@
-// Layout de pestañas principales de la aplicación
+// Layout de pestañas principales: Dashboard de sensores + Control de actuadores
 import { Tabs } from 'expo-router';
 import { Text } from 'react-native';
 import { Colors } from '../../constants/Colors';
@@ -24,6 +24,7 @@ export default function TabLayout() {
         headerShown: false,
       }}
     >
+      {/* Tab 1: Monitoreo en tiempo real de sensores */}
       <Tabs.Screen
         name="index"
         options={{
@@ -33,13 +34,23 @@ export default function TabLayout() {
           ),
         }}
       />
+
+      {/* Tab 2: Control manual de bomba y luces */}
+      <Tabs.Screen
+        name="control"
+        options={{
+          title: 'Control',
+          tabBarIcon: ({ color }: { color: string }) => (
+            <Text style={{ fontSize: 22, color }}>🎛️</Text>
+          ),
+        }}
+      />
+
+      {/* Tab de historial oculto de la barra pero accesible */}
       <Tabs.Screen
         name="historial"
         options={{
-          title: 'Historial',
-          tabBarIcon: ({ color }: { color: string }) => (
-            <Text style={{ fontSize: 22, color }}>📊</Text>
-          ),
+          href: null,
         }}
       />
     </Tabs>
