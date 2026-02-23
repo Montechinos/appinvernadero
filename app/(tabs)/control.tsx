@@ -117,22 +117,22 @@ export default function ControlScreen() {
           deshabilitado={enviando}
         />
 
-        {/* Toggle Luz Roja */}
+        {/* Toggle Ventilador */}
         <ControlSwitch
-          icono="🔴"
-          label="Luz Roja"
-          subtitulo="Iluminación espectro rojo"
+          icono="🌀"
+          label="Ventilador"
+          subtitulo="Encender Ventilador"
           valor={control.luzRoja}
           onChange={valor => manejarCambio(setLuzRoja, valor)}
           colorActivo={Colors.rojo}
           deshabilitado={enviando}
         />
 
-        {/* Toggle Luz Azul */}
+        {/* Toggle Luces */}
         <ControlSwitch
-          icono="🔵"
-          label="Luz Azul"
-          subtitulo="Iluminación espectro azul"
+          icono="💡"
+          label="Luces"
+          subtitulo="Encender Luces"
           valor={control.luzAzul}
           onChange={valor => manejarCambio(setLuzAzul, valor)}
           colorActivo={Colors.azulAgua}
