@@ -1,39 +1,38 @@
-// Pantalla principal del Dashboard del sistema de riego del invernadero
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
+  Animated,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useInvernadero } from '../../hooks/useInvernadero';
 import { SensorCard } from '../../components/SensorCard';
 import { EstadoValvula } from '../../components/EstadoValvula';
 import { ConexionDot } from '../../components/ConexionDot';
-import { Colors } from '../../constants/Colors';
+import { useTheme } from '../../context/ThemeContext';
 
-// Determinar color de la barra de humedad del suelo según umbrales agronómicos
-function colorSuelo(valor: number): string {
-  if (valor < 30) return Colors.rojo;
-  if (valor < 60) return Colors.amarillo;
-  return Colors.verde;
+function colorSuelo(valor: number, colors: ReturnType<typeof useTheme>['colors']): string {
+  if (valor < 30) return colors.rojo;
+  if (valor < 60) return colors.amarillo;
+  return colors.verde;
 }
 
-// Descripción textual del estado del suelo
 function descripcionSuelo(valor: number): string {
-  if (valor < 30) return 'Suelo seco - necesita riego';
-  if (valor < 60) return 'Humedad óptima';
+  if (valor < 30) return 'Suelo seco — riego requerido';
+  if (valor < 60) return 'Humedad en rango óptimo';
   return 'Suelo bien hidratado';
 }
 
-// Color del nivel de agua según umbral de alerta
-function colorAgua(valor: number): string {
-  return valor < 20 ? Colors.aguaBaja : Colors.azulAgua;
+function colorAgua(valor: number, colors: ReturnType<typeof useTheme>['colors']): string {
+  return valor < 20 ? colors.rojo : colors.azulAgua;
 }
 
-// Formatear hora para mostrar la última actualización
 function formatearHora(fecha: Date | null): string {
   if (!fecha) return 'Sin datos';
   return fecha.toLocaleTimeString('es-MX', {
@@ -43,99 +42,226 @@ function formatearHora(fecha: Date | null): string {
   });
 }
 
-export default function DashboardScreen() {
-  const { datos, loading, error, ultimaActualizacion, conectado } =
-    useInvernadero();
+function getTemperaturaIcono(t: number): string {
+  if (t < 15) return 'thermometer-outline';
+  if (t < 28) return 'sunny-outline';
+  return 'flame-outline';
+}
 
-  // Pantalla de carga mientras se establece la conexión
+function getHumedadIcono(h: number): string {
+  if (h < 40) return 'water-outline';
+  if (h < 70) return 'partly-sunny-outline';
+  return 'rainy-outline';
+}
+
+function EstadisticaRapida({
+  label,
+  valor,
+  icon,
+  color,
+  bg,
+}: {
+  label: string;
+  valor: string;
+  icon: string;
+  color: string;
+  bg: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[estilosBase.statChip, { backgroundColor: bg, borderColor: color + '33' }]}>
+      <Ionicons name={icon as any} size={16} color={color} />
+      <Text style={[estilosBase.statValor, { color }]}>{valor}</Text>
+      <Text style={[estilosBase.statLabel, { color: colors.textoGris }]}>{label}</Text>
+    </View>
+  );
+}
+
+export default function DashboardScreen() {
+  const { datos, loading, error, ultimaActualizacion, conectado } = useInvernadero();
+  const { colors, theme } = useTheme();
+  const router = useRouter();
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const headerOpacity = scrollY.interpolate({
+    inputRange: [0, 60],
+    outputRange: [1, 0.96],
+    extrapolate: 'clamp',
+  });
+
+  const estilos = crearEstilos(colors);
+
   if (loading && !datos) {
     return (
-      <View style={estilos.centrado}>
-        <ActivityIndicator size="large" color={Colors.verde} />
-        <Text style={estilos.textoConectando}>Conectando con Firebase...</Text>
-        <Text style={estilos.textoSubConectando}>
-          Sistema de riego del invernadero
-        </Text>
+      <View style={[estilos.centrado, { backgroundColor: colors.fondo }]}>
+        <View style={estilos.loadingCard}>
+          <ActivityIndicator size="large" color={colors.verde} />
+          <Text style={[estilos.textoConectando, { color: colors.textoPrimario }]}>
+            Conectando al invernadero
+          </Text>
+          <Text style={[estilos.textoSubConectando, { color: colors.textoGris }]}>
+            Estableciendo enlace con Firebase...
+          </Text>
+        </View>
       </View>
     );
   }
 
   return (
-    <SafeAreaView style={estilos.contenedor} edges={['top', 'bottom']}>
-      {/* Encabezado con título y estado de conexión */}
-      <View style={estilos.encabezado}>
+    <SafeAreaView style={[estilos.contenedor, { backgroundColor: colors.fondo }]} edges={['top', 'bottom']}>
+      {/* HEADER */}
+      <Animated.View style={[estilos.header, { opacity: headerOpacity, borderBottomColor: colors.borde }]}>
         <View>
-          <Text style={estilos.titulo}>Invernadero 🌱</Text>
-          <Text style={estilos.subtitulo}>
-            Actualizado: {formatearHora(ultimaActualizacion)}
-          </Text>
+          <Text style={[estilos.headerSub, { color: colors.textoGris }]}>Sistema de riego</Text>
+          <Text style={[estilos.titulo, { color: colors.textoBlanco }]}>Invernadero</Text>
         </View>
-        <ConexionDot conectado={conectado} />
-      </View>
+        <View style={estilos.headerRight}>
+          <View style={estilos.conexionChip}>
+            <ConexionDot conectado={conectado} />
+            <Text style={[estilos.conexionTexto, { color: conectado ? colors.verde : colors.textoGris }]}>
+              {conectado ? 'En línea' : 'Offline'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[estilos.settingsBtn, { backgroundColor: colors.fondoTarjetaSecundaria, borderColor: colors.borde }]}
+            onPress={() => router.push('/settings')}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="settings-outline" size={20} color={colors.textoPrimario} />
+          </TouchableOpacity>
+        </View>
+      </Animated.View>
 
-      {/* Banner de error cuando no hay conexión pero hay datos en caché */}
+      {/* BANNER ERROR */}
       {error && datos ? (
-        <View style={estilos.bannerError}>
-          <Text style={estilos.textoBannerError}>
-            ⚠️ Sin conexión — mostrando datos en caché
+        <View style={[estilos.bannerError, { backgroundColor: colors.rojoSubtil, borderBottomColor: colors.rojo }]}>
+          <Ionicons name="wifi-outline" size={14} color={colors.rojo} />
+          <Text style={[estilos.textoBannerError, { color: colors.rojo }]}>
+            Sin conexión — mostrando datos en caché
           </Text>
         </View>
       ) : null}
 
-      {/* Sin datos y sin caché */}
+      {/* SIN DATOS */}
       {!datos ? (
-        <View style={estilos.centrado}>
-          <Text style={estilos.textoSinDatos}>📡</Text>
-          <Text style={estilos.textoSinDatosSub}>Sin datos disponibles</Text>
-          <Text style={estilos.textoSinDatosDesc}>
-            {error ?? 'Esperando datos del ESP32...'}
-          </Text>
+        <View style={[estilos.centrado, { backgroundColor: colors.fondo }]}>
+          <View style={estilos.loadingCard}>
+            <Ionicons name="cloud-offline-outline" size={48} color={colors.textoGris} />
+            <Text style={[estilos.textoSinDatosSub, { color: colors.textoGris }]}>Sin datos disponibles</Text>
+            <Text style={[estilos.textoSinDatosDesc, { color: colors.textoMuted }]}>
+              {error ?? 'Esperando datos del ESP32...'}
+            </Text>
+          </View>
         </View>
       ) : (
-        <ScrollView
+        <Animated.ScrollView
           style={estilos.scroll}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={estilos.contenidoScroll}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: true,
+          })}
+          scrollEventThrottle={16}
         >
-          {/* Estado de la válvula destacado en la parte superior */}
+          {/* TIMESTAMP */}
+          <View style={estilos.timestampRow}>
+            <Ionicons name="time-outline" size={12} color={colors.textoMuted} />
+            <Text style={[estilos.timestamp, { color: colors.textoMuted }]}>
+              Actualizado: {formatearHora(ultimaActualizacion)}
+            </Text>
+          </View>
+
+          {/* ESTADO VÁLVULA */}
           <EstadoValvula valvula={datos.valvula} aguaBaja={datos.aguaBaja} />
 
-          {/* Sección: Humedad del suelo por zonas */}
-          <Text style={estilos.seccionTitulo}>🌱 Humedad del Suelo</Text>
+          {/* ESTADÍSTICAS RÁPIDAS */}
+          <Text style={[estilos.seccionLabel, { color: colors.textoGris }]}>RESUMEN</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={estilos.statsRow}
+          >
+            <EstadisticaRapida
+              label="Suelo 1"
+              valor={`${datos.suelo1.toFixed(0)}%`}
+              icon="water-outline"
+              color={colorSuelo(datos.suelo1, colors)}
+              bg={colorSuelo(datos.suelo1, colors) + '18'}
+            />
+            <EstadisticaRapida
+              label="Suelo 2"
+              valor={`${datos.suelo2.toFixed(0)}%`}
+              icon="water-outline"
+              color={colorSuelo(datos.suelo2, colors)}
+              bg={colorSuelo(datos.suelo2, colors) + '18'}
+            />
+            <EstadisticaRapida
+              label="Tanque"
+              valor={`${datos.nivelAgua.toFixed(0)}%`}
+              icon="beaker-outline"
+              color={colorAgua(datos.nivelAgua, colors)}
+              bg={colorAgua(datos.nivelAgua, colors) + '18'}
+            />
+            <EstadisticaRapida
+              label="Temp"
+              valor={`${datos.temperatura.toFixed(1)}°C`}
+              icon={getTemperaturaIcono(datos.temperatura) as any}
+              color={colors.rojo}
+              bg={colors.rojoSubtil}
+            />
+            <EstadisticaRapida
+              label="Humedad"
+              valor={`${datos.humAire.toFixed(0)}%`}
+              icon={getHumedadIcono(datos.humAire) as any}
+              color={colors.azulAgua}
+              bg={colors.azulSubtil}
+            />
+          </ScrollView>
+
+          {/* HUMEDAD DEL SUELO */}
+          <View style={estilos.seccionHeader}>
+            <Ionicons name="leaf-outline" size={16} color={colors.verde} />
+            <Text style={[estilos.seccionTitulo, { color: colors.textoPrimario }]}>Humedad del Suelo</Text>
+          </View>
 
           <SensorCard
-            titulo="Suelo Zona 1"
+            titulo="Zona 1 — Sensor A"
             valor={datos.suelo1}
             unidad="%"
             icono="💧"
-            color={colorSuelo(datos.suelo1)}
+            color={colorSuelo(datos.suelo1, colors)}
             descripcion={descripcionSuelo(datos.suelo1)}
           />
-
           <SensorCard
-            titulo="Suelo Zona 2"
+            titulo="Zona 2 — Sensor B"
             valor={datos.suelo2}
             unidad="%"
             icono="💧"
-            color={colorSuelo(datos.suelo2)}
+            color={colorSuelo(datos.suelo2, colors)}
             descripcion={descripcionSuelo(datos.suelo2)}
           />
 
-          {/* Sección: Nivel del tanque de agua */}
-          <Text style={estilos.seccionTitulo}>🪣 Tanque de Agua</Text>
+          {/* TANQUE */}
+          <View style={estilos.seccionHeader}>
+            <Ionicons name="water-outline" size={16} color={colors.azulAgua} />
+            <Text style={[estilos.seccionTitulo, { color: colors.textoPrimario }]}>Tanque de Agua</Text>
+          </View>
 
           <SensorCard
             titulo="Nivel del Tanque"
             valor={datos.nivelAgua}
             unidad="%"
             icono="🪣"
-            color={colorAgua(datos.nivelAgua)}
+            color={colorAgua(datos.nivelAgua, colors)}
             alerta={datos.aguaBaja}
             mensajeAlerta="Nivel bajo — recarga el tanque"
           />
 
-          {/* Sección: Clima interior del invernadero */}
-          <Text style={estilos.seccionTitulo}>🌡️ Clima Interior</Text>
+          {/* CLIMA */}
+          <View style={estilos.seccionHeader}>
+            <Ionicons name="thermometer-outline" size={16} color={colors.rojo} />
+            <Text style={[estilos.seccionTitulo, { color: colors.textoPrimario }]}>Clima Interior</Text>
+          </View>
 
           <View style={estilos.filaDoble}>
             <View style={estilos.mitad}>
@@ -144,7 +270,7 @@ export default function DashboardScreen() {
                 valor={datos.temperatura}
                 unidad="°C"
                 icono="🌡️"
-                color={Colors.rojo}
+                color={colors.rojo}
               />
             </View>
             <View style={estilos.mitad}>
@@ -153,107 +279,114 @@ export default function DashboardScreen() {
                 valor={datos.humAire}
                 unidad="%"
                 icono="💨"
-                color={Colors.azulAgua}
+                color={colors.azulAgua}
               />
             </View>
           </View>
-        </ScrollView>
+
+          {/* HISTORIAL LINK */}
+          <TouchableOpacity
+            style={[estilos.historialBtn, { backgroundColor: colors.fondoTarjeta, borderColor: colors.borde }]}
+            onPress={() => router.push('/(tabs)/historial')}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="stats-chart-outline" size={18} color={colors.verde} />
+            <Text style={[estilos.historialBtnTexto, { color: colors.textoPrimario }]}>
+              Ver historial de lecturas
+            </Text>
+            <Ionicons name="chevron-forward-outline" size={16} color={colors.textoGris} />
+          </TouchableOpacity>
+        </Animated.ScrollView>
       )}
     </SafeAreaView>
   );
 }
 
-const estilos = StyleSheet.create({
-  contenedor: {
-    flex: 1,
-    backgroundColor: Colors.fondo,
-  },
-  encabezado: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+function crearEstilos(colors: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    contenedor: { flex: 1 },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+    },
+    headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    headerSub: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 2 },
+    titulo: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+    conexionChip: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    conexionTexto: { fontSize: 12, fontWeight: '600' },
+    settingsBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    bannerError: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 8,
+      paddingHorizontal: 20,
+      borderBottomWidth: 1,
+    },
+    textoBannerError: { fontSize: 12, fontWeight: '600' },
+    scroll: { flex: 1 },
+    contenidoScroll: { padding: 20, paddingBottom: 40, gap: 4 },
+    timestampRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 12 },
+    timestamp: { fontSize: 11 },
+    seccionLabel: {
+      fontSize: 10,
+      fontWeight: '700',
+      letterSpacing: 1.5,
+      textTransform: 'uppercase',
+      marginTop: 8,
+      marginBottom: 10,
+    },
+    statsRow: { gap: 8, paddingBottom: 4, marginBottom: 20 },
+    seccionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 20,
+      marginBottom: 12,
+    },
+    seccionTitulo: { fontSize: 16, fontWeight: '700', letterSpacing: 0.2 },
+    filaDoble: { flexDirection: 'row', gap: 12 },
+    mitad: { flex: 1 },
+    historialBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      marginTop: 20,
+    },
+    historialBtnTexto: { flex: 1, fontSize: 14, fontWeight: '600' },
+    centrado: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+    loadingCard: { alignItems: 'center', gap: 12 },
+    textoConectando: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
+    textoSubConectando: { fontSize: 13, textAlign: 'center' },
+    textoSinDatosSub: { fontSize: 18, fontWeight: '700', marginTop: 12 },
+    textoSinDatosDesc: { fontSize: 14, textAlign: 'center', marginTop: 4, lineHeight: 22 },
+  });
+}
+
+const estilosBase = StyleSheet.create({
+  statChip: {
     alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borde,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 3,
+    minWidth: 72,
   },
-  titulo: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: Colors.textoBlanco,
-  },
-  subtitulo: {
-    fontSize: 11,
-    color: Colors.textoGris,
-    marginTop: 3,
-  },
-  bannerError: {
-    backgroundColor: 'rgba(255, 23, 68, 0.12)',
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.rojo,
-  },
-  textoBannerError: {
-    color: Colors.rojo,
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  scroll: {
-    flex: 1,
-  },
-  contenidoScroll: {
-    padding: 16,
-    paddingBottom: 36,
-  },
-  seccionTitulo: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textoPrimario,
-    marginBottom: 10,
-    marginTop: 6,
-    letterSpacing: 0.4,
-  },
-  filaDoble: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  mitad: {
-    flex: 1,
-  },
-  centrado: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: Colors.fondo,
-    padding: 32,
-  },
-  textoConectando: {
-    color: Colors.textoPrimario,
-    marginTop: 20,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  textoSubConectando: {
-    color: Colors.textoGris,
-    marginTop: 6,
-    fontSize: 13,
-  },
-  textoSinDatos: {
-    fontSize: 52,
-    marginBottom: 14,
-  },
-  textoSinDatosSub: {
-    fontSize: 18,
-    color: Colors.textoGris,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  textoSinDatosDesc: {
-    fontSize: 14,
-    color: Colors.textoGris,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
+  statValor: { fontSize: 15, fontWeight: '800', letterSpacing: -0.3 },
+  statLabel: { fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8 },
 });
